@@ -39,19 +39,22 @@
     padding:clamp(18px,3.4vh,36px) clamp(12px,2.4vw,30px);box-shadow:0 18px 60px rgba(0,0,0,.35)}
   .countdown{display:flex;flex-direction:column;align-items:center;gap:clamp(16px,3vh,30px)}
   .group{width:100%;max-width:1120px;display:flex;flex-direction:row;align-items:center;gap:clamp(10px,2vw,22px);min-width:0}
-  .scale-box{flex:1;min-width:0;overflow:visible}
-  .digits-row{display:flex;gap:14px;width:max-content;margin:0;transform-origin:top left;align-items:center}
+  .scale-box{flex:1;min-width:0;overflow:visible;display:flex;justify-content:center}
+  .digits-row{display:flex;gap:14px;width:var(--rowW,660px);margin:0;transform-origin:top center;align-items:stretch}
   .digit{background:rgba(11,16,38,.55);border:1px solid rgba(245,179,1,.2);border-radius:14px;
-    padding:16px 16px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;justify-content:center;overflow:visible}
+    padding:16px 16px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;justify-content:stretch;overflow:visible;
+    width:var(--cardW,320px);height:var(--cardH,280px);flex:0 0 auto}
   .digit.tick{animation:pop .32s ease}
   @keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.05);border-color:rgba(245,179,1,.75)}100%{transform:scale(1)}}
   .expr{font-size:clamp(20px,3vmin,28px);color:#f4f1e8;line-height:1.6;
-    display:flex;align-items:center;justify-content:center;min-height:118px;overflow:visible}
+    display:flex;align-items:center;justify-content:center;flex:1;min-height:0;overflow:visible}
+  .expr-sm{font-size:clamp(14px,2vmin,18px)}
   .expr .katex{font-size:1em}
   .expr img{vertical-align:middle}
-  .answer{display:none;font-size:clamp(15px,2.4vmin,22px);font-weight:800;color:var(--gold-soft);
-    font-variant-numeric:tabular-nums;line-height:1;border-top:1px dashed rgba(245,179,1,.35);padding-top:6px;min-width:100%;text-align:center}
-  body.reveal-on .answer{display:block}
+  .answer{visibility:hidden;flex:0 0 34px;height:34px;display:flex;align-items:center;justify-content:center;
+    font-size:clamp(16px,2.6vmin,24px);font-weight:800;color:var(--gold-soft);
+    font-variant-numeric:tabular-nums;line-height:1;border-top:1px dashed rgba(245,179,1,.35);min-width:100%;text-align:center}
+  body.reveal-on .answer{visibility:visible}
   .label{order:-1;flex:0 0 auto;width:3.4em;margin:0;text-align:center;font-size:clamp(14px,1.8vw,18px);letter-spacing:.2em;text-indent:.2em;color:rgba(244,241,232,.72)}
 
   .controls{display:flex;justify-content:center;align-items:center;gap:20px;flex-wrap:wrap;margin-top:clamp(16px,3vh,26px)}
@@ -84,7 +87,7 @@
   .legend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
   .lcard{background:rgba(255,255,255,.035);border:1px solid rgba(245,179,1,.18);border-radius:14px;
     padding:12px 10px 10px;display:flex;flex-direction:column;align-items:center;gap:8px}
-  .lcard .expr{font-size:clamp(14px,2vmin,18px);min-height:56px;overflow:visible;
+  .lcard .expr{font-size:clamp(14px,2vmin,18px);height:var(--lexH,70px);min-height:0;overflow:visible;
     display:flex;align-items:center;justify-content:center;max-width:100%}
   .lhead{display:flex;align-items:center;gap:8px;width:100%;justify-content:center}
   .ltag{font-size:12px;color:rgba(244,241,232,.5);letter-spacing:.1em}
@@ -97,7 +100,8 @@
     border-radius:18px;padding:clamp(16px,3vh,26px) clamp(16px,3vw,30px)}
   .bless-tag{display:inline-block;font-size:12px;letter-spacing:.3em;text-indent:.3em;color:var(--gold-soft);
     border:1px solid rgba(245,179,1,.4);border-radius:999px;padding:4px 12px;margin-bottom:12px;background:rgba(245,179,1,.1)}
-  #blessText{font-size:clamp(14px,2vw,17px);line-height:2;color:rgba(244,241,232,.88);letter-spacing:.04em;min-height:3.6em}
+  #blessText{font-size:clamp(14px,2vw,17px);line-height:2;color:rgba(244,241,232,.88);letter-spacing:.04em;min-height:4em}
+  @media (max-width:600px){ #blessText{min-height:6em} }
   .bless .reroll{margin-top:12px}
   #loadnote{display:none;text-align:center;color:var(--gold-soft);font-size:13px;margin-top:10px}
 </style>
@@ -181,7 +185,7 @@ window.addEventListener('load', function(){
       try {
         katex.render(latex, el, {macros:mac, trust:true, strict:'ignore', throwOnError:false, displayMode:false});
         el.querySelectorAll('img').forEach(function(im){
-          if (im.decode) im.decode().then(function(){ fit(); fitLegend(); }).catch(function(){});
+          if (im.decode) im.decode().then(refitAll).catch(function(){});
         });
         return;
       } catch(e){}
@@ -206,6 +210,7 @@ window.addEventListener('load', function(){
       if (card.dataset.v !== ch){
         card.dataset.v = ch;
         renderExpr(card.querySelector('.expr'), pickForm(+ch));
+        fitDigit(card);
         card.querySelector('.answer').textContent = ch;
         pulse(card);
       }
@@ -259,6 +264,7 @@ window.addEventListener('load', function(){
     document.querySelectorAll('.digits-row .digit').forEach(function(card){
       if (card.dataset.v !== undefined){
         renderExpr(card.querySelector('.expr'), pickForm(+card.dataset.v));
+        fitDigit(card);
         pulse(card);
       }
     });
@@ -272,9 +278,7 @@ window.addEventListener('load', function(){
       var natural = row.scrollWidth, avail = box.clientWidth;
       var s = Math.min(1, avail/natural);
       row.style.transform = 'scale('+s+')';
-      row.style.marginLeft = Math.max(0, (avail - natural*s)/2)+'px';
-      var h = Math.max(row.offsetHeight, row.getBoundingClientRect().height);
-      box.style.height = (Math.ceil(h*s) + 12)+'px';
+      box.style.height = (CARDH_PX + 12)+'px';
     });
   }
 
@@ -286,13 +290,61 @@ window.addEventListener('load', function(){
       if (!k) return;
       k.style.transform = 'none';
       var avail = card.clientWidth - 24;
-      var nat = k.scrollWidth;
-      var s = Math.min(1, avail/nat);
+      var s = Math.min(1, avail/(MAXWSM || k.scrollWidth), LEXPR_H/(MAXHSM || k.scrollHeight));
       k.style.transformOrigin = 'center center';
       k.style.transform = 'scale('+s+')';
-      var h = k.getBoundingClientRect().height;
-      ex.style.height = Math.max(56, Math.ceil(h*s) + 8)+'px';
     });
+  }
+
+  // 一次性测量全部公式的最大宽高，为倒计时与图例预留固定空间，避免内容跳动
+  var MAXW = 0, MAXH = 0, MAXWSM = 0, MAXHSM = 0, CARDH_PX = 314;
+  function measureReserves(){
+    if (!hasKatex) return;
+    var host = document.createElement('div');
+    host.style.cssText = 'position:absolute;left:-100000px;top:0;visibility:hidden;';
+    document.body.appendChild(host);
+    var mw=0, mh=0, sw=0, sh=0;
+    for (var d=0; d<10; d++){
+      for (var i=0; i<DIGITS[d].length; i++){
+        var a = document.createElement('div'); a.className='expr'; host.appendChild(a);
+        katex.render(DIGITS[d][i], a, {macros:MACROS, trust:true, strict:'ignore', throwOnError:false, displayMode:false});
+        var ka = a.querySelector('.katex');
+        if (ka){ var r = ka.getBoundingClientRect(); mw=Math.max(mw,r.width); mh=Math.max(mh,r.height); }
+        a.remove();
+        var b = document.createElement('div'); b.className='expr expr-sm'; host.appendChild(b);
+        katex.render(DIGITS[d][i], b, {macros:MACROS_SM, trust:true, strict:'ignore', throwOnError:false, displayMode:false});
+        var kb = b.querySelector('.katex');
+        if (kb){ var r2 = kb.getBoundingClientRect(); sw=Math.max(sw,r2.width); sh=Math.max(sh,r2.height); }
+        b.remove();
+      }
+    }
+    host.remove();
+    MAXW=mw; MAXH=mh; MAXWSM=sw; MAXHSM=sh;
+    var cardW = Math.ceil(mw)+34;
+    CARDH_PX = EXPR_H+74;
+    var rs = document.documentElement.style;
+    rs.setProperty('--cardW', cardW+'px');
+    rs.setProperty('--cardH', (EXPR_H+74)+'px');
+    rs.setProperty('--rowW', (cardW*2+14)+'px');
+    rs.setProperty('--lexH', (LEXPR_H+8)+'px');
+  }
+
+  // 单个公式缩放到固定卡片内，保证不溢出也不撑高
+  var EXPR_H = 240, LEXPR_H = 120;
+  function fitDigit(card){
+    var k = card.querySelector('.expr .katex');
+    if (!k) return;
+    k.style.transform = 'none';
+    var r = k.getBoundingClientRect();
+    var cw = card.clientWidth - 34;
+    var s = Math.min(1, cw/r.width, EXPR_H/r.height);
+    k.style.transformOrigin = 'center center';
+    k.style.transform = 'scale('+s+')';
+  }
+  function refitAll(){
+    fit();
+    fitLegend();
+    document.querySelectorAll('.digits-row .digit').forEach(fitDigit);
   }
 
   var TARGET = new Date('2027-01-01T00:00:00+08:00').getTime();
@@ -325,16 +377,20 @@ window.addEventListener('load', function(){
     document.body.classList.toggle('reveal-on', e.target.checked);
     fit();
   });
-  window.addEventListener('resize', function(){ fit(); fitLegend(); });
+  var rT;
+  window.addEventListener('resize', function(){
+    clearTimeout(rT);
+    rT = setTimeout(function(){ measureReserves(); refitAll(); }, 150);
+  });
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) tick(); });
 
+  measureReserves();
   tick();
   setInterval(tick, 200);
-  fit();
-  fitLegend();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ fit(); fitLegend(); });
-  setTimeout(function(){ fit(); fitLegend(); }, 400);
-  setTimeout(function(){ fit(); fitLegend(); }, 1200);
+  refitAll();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ measureReserves(); refitAll(); });
+  setTimeout(function(){ measureReserves(); refitAll(); }, 400);
+  setTimeout(function(){ measureReserves(); refitAll(); }, 1200);
 
   // 雪花
   var snow=document.getElementById('snow'), sctx=snow.getContext('2d'), flakes=[];
