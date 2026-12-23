@@ -111,6 +111,12 @@
     border-radius:50%;cursor:pointer;font-size:14px;line-height:1;transition:background .2s,transform .2s;font-family:inherit}
   .reroll:hover{background:rgba(247,200,115,.22);transform:rotate(90deg)}
 
+  .video-sec{margin-top:clamp(28px,5vh,52px);text-align:center}
+  .video-sec h2{font-size:clamp(18px,2.6vw,24px);color:#fff;letter-spacing:.14em}
+  .video-note{margin:8px 0 14px;font-size:13px;color:rgba(255,244,220,.65);letter-spacing:.06em}
+  .video-sec video{width:min(920px,100%);aspect-ratio:16/9;border-radius:16px;border:2px solid rgba(247,200,115,.5);
+    background:#000;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+
   .legend{margin-top:clamp(28px,5vh,52px)}
   .legend h2{font-size:clamp(18px,2.6vw,24px);color:#fff;letter-spacing:.14em;text-align:center}
   .legend-note{text-align:center;margin-top:8px;font-size:13px;color:rgba(255,244,220,.65);letter-spacing:.06em;line-height:1.8}
@@ -197,6 +203,12 @@
       </label>
     </div>
     <p id="loadnote">公式引擎未加载，已临时显示数字结果。</p>
+  </section>
+
+  <section class="video-sec">
+    <h2>牢大新年祝福 · 视频</h2>
+    <p class="video-note">点击播放 · 5 秒 · 口罩护目镜造型拜年（不自动播放）</p>
+    <video id="blessVideo" controls preload="metadata" playsinline src="blessing.mp4" poster="blessing-poster.jpg"></video>
   </section>
 
   <section class="legend">
