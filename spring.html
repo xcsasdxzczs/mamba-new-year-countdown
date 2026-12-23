@@ -65,10 +65,10 @@
   .countdown{display:flex;flex-direction:column;align-items:center;gap:clamp(16px,3vh,30px)}
   .group{width:100%;max-width:1120px;display:flex;flex-direction:row;align-items:center;gap:clamp(10px,2vw,22px);min-width:0}
   .scale-box{flex:1;min-width:0;overflow:visible;display:flex;justify-content:center}
-  .digits-row{display:flex;gap:14px;width:var(--rowW,660px);margin:0;transform-origin:top center;align-items:stretch}
+  .digits-row{display:flex;gap:14px;width:max-content;margin:0;transform-origin:top center;align-items:stretch}
   .digit{background:rgba(60,4,4,.55);border:1px solid rgba(247,200,115,.35);border-radius:14px;
     padding:16px 16px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;justify-content:stretch;overflow:visible;
-    width:var(--cardW,320px);height:var(--cardH,314px);flex:0 0 auto}
+    width:auto;height:var(--cardH,314px);flex:0 0 auto}
   .expr{font-size:clamp(20px,3vmin,28px);color:var(--cream);line-height:1.6;
     display:flex;align-items:center;justify-content:center;flex:1;min-height:0;overflow:visible}
   .expr .katex{font-size:1em}
@@ -239,7 +239,7 @@ window.addEventListener('load', function(){
     root.setProperty('--rowW', ROWW+'px');
     root.setProperty('--lexH', (LEXPR_H+8)+'px');
   }
-  // 运行时只做 innerHTML 拷贝 + 图片 src 替换 + 烘焙缩放，无 TeX 解析、无重排
+  // 运行时只做 innerHTML 拷贝 + 图片 src 替换 + 解析式缩放，无 TeX 解析、无重排
   function setExpr(el, d, small){
     var i = (Math.random()*BAKED[d].length)|0;
     el.innerHTML = BAKED[d][i];
@@ -249,9 +249,17 @@ window.addEventListener('load', function(){
     }
     el.dataset.d = d; el.dataset.f = i;
     var k = el.querySelector('.katex');
-    if (k){
-      k.style.transformOrigin = 'center center';
-      k.style.transform = 'scale(' + (small ? legendScale(el) : META.scales[d][i]) + ')';
+    if (!k) return;
+    k.style.transformOrigin = 'center center';
+    if (small){
+      k.style.transform = 'scale('+legendScale(el)+')';
+    } else {
+      var font = parseFloat(getComputedStyle(el).fontSize) || BASE_FONT;
+      var ratio = font / BASE_FONT;
+      var w = META.forms[d][i][0]*ratio, h = META.forms[d][i][1]*ratio;
+      var s = Math.min(1, EXPR_H/h);
+      k.style.transform = 'scale('+s+')';
+      el.parentElement.style.width = (w*s+34)+'px';
     }
   }
   function legendScale(el){
@@ -267,6 +275,20 @@ window.addEventListener('load', function(){
   }
   var rows = {};
   document.querySelectorAll('.digits-row').forEach(function(r){ rows[r.dataset.unit] = r; });
+  var rowAvail = {};
+  function cacheAvail(){
+    document.querySelectorAll('.scale-box').forEach(function(box){
+      rowAvail[box.firstElementChild.dataset.unit] = box.clientWidth;
+    });
+  }
+  function syncRow(row){
+    var w = 0;
+    for (var i=0;i<row.children.length;i++) w += parseFloat(row.children[i].style.width)||0;
+    w += 14*Math.max(0, row.children.length-1);
+    row.style.width = w+'px';
+    var avail = rowAvail[row.dataset.unit] || row.parentElement.clientWidth;
+    row.style.transform = 'scale('+Math.min(1, avail/w)+')';
+  }
   function renderRow(row, str){
     while (row.children.length < str.length) row.appendChild(makeDigit());
     while (row.children.length > str.length) row.removeChild(row.lastChild);
@@ -279,14 +301,14 @@ window.addEventListener('load', function(){
         pulse(card);
       }
     }
+    syncRow(row);
   }
-  // 固定预留：行宽=ROWW、卡高=CARDH，缩放只随容器宽变化（init/resize 时算）
+  // 高度固定防跳；宽度按当前公式解析式自适应（init/resize/tick 均无 DOM 测量）
   function fit(){
+    cacheAvail();
     document.querySelectorAll('.scale-box').forEach(function(box){
-      var row = box.firstElementChild;
-      var s = Math.min(1, box.clientWidth/ROWW);
-      row.style.transform = 'scale('+s+')';
       box.style.height = (CARDH+12)+'px';
+      syncRow(box.firstElementChild);
     });
   }
   function fitLegend(){
@@ -297,7 +319,24 @@ window.addEventListener('load', function(){
       k.style.transform = 'scale('+legendScale(el)+')';
     });
   }
-  function refitVisible(){ fit(); fitLegend(); }
+  function refitVisible(){
+    document.querySelectorAll('.digits-row .digit .expr').forEach(function(el){
+      if (el.dataset.f !== undefined) setExprWidth(el);
+    });
+    document.querySelectorAll('.digits-row').forEach(syncRow);
+    fitLegend();
+  }
+  function setExprWidth(el){
+    var d = +el.dataset.d, i = +el.dataset.f;
+    var k = el.querySelector('.katex');
+    if (!k) return;
+    var font = parseFloat(getComputedStyle(el).fontSize) || BASE_FONT;
+    var ratio = font / BASE_FONT;
+    var w = META.forms[d][i][0]*ratio, h = META.forms[d][i][1]*ratio;
+    var s = Math.min(1, EXPR_H/h);
+    k.style.transform = 'scale('+s+')';
+    el.parentElement.style.width = (w*s+34)+'px';
+  }
   var grid = document.getElementById('legendGrid');
   var CN = ['零','一','二','三','四','五','六','七','八','九'];
   var lcards = [];
@@ -388,6 +427,7 @@ window.addEventListener('load', function(){
   });
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) tick(); });
   applyReserves();
+  cacheAvail();
   tick();
   setInterval(tick, 250);
   fit();
