@@ -70,7 +70,7 @@
     padding:16px 16px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;justify-content:stretch;overflow:visible;
     width:auto;height:var(--cardH,314px);flex:0 0 auto}
   .expr{font-size:clamp(20px,3vmin,28px);color:var(--cream);line-height:1.6;
-    display:flex;align-items:center;justify-content:center;flex:1;min-height:0;overflow:visible}
+    display:flex;align-items:center;justify-content:center;flex:1;min-height:0;overflow:hidden}
   .expr .katex{font-size:1em}
   .expr .mord.sqrt span, .expr .mord.sqrt svg{max-width:100%}
   .expr img{vertical-align:middle}
@@ -119,7 +119,7 @@
   .legend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
   .lcard{background:rgba(60,4,4,.45);border:1px solid rgba(247,200,115,.3);border-radius:14px;
     padding:12px 10px 10px;display:flex;flex-direction:column;align-items:center;gap:8px}
-  .lcard .expr{font-size:clamp(14px,2vmin,18px);height:128px;min-height:0;overflow:visible;
+  .lcard .expr{font-size:clamp(14px,2vmin,18px);height:128px;min-height:0;overflow:hidden;
     display:flex;align-items:center;justify-content:center;max-width:100%}
   .lhead{display:flex;align-items:center;gap:8px;width:100%;justify-content:center}
   .ltag{font-size:12px;color:rgba(255,244,220,.6);letter-spacing:.1em}
@@ -239,7 +239,45 @@ window.addEventListener('load', function(){
     root.setProperty('--rowW', ROWW+'px');
     root.setProperty('--lexH', (LEXPR_H+8)+'px');
   }
-  // 运行时只做 innerHTML 拷贝 + 图片 src 替换 + 解析式缩放，无 TeX 解析、无重排
+  // 运行时只做 innerHTML 拷贝 + 图片 src 替换；缩放按公式首次实测缓存，保证不溢出
+  var mcache = {};
+  function visualBox(k){
+    var minT=Infinity, maxB=-Infinity, minL=Infinity, maxR=-Infinity;
+    k.querySelectorAll('*').forEach(function(n){
+      var r = n.getBoundingClientRect();
+      if (r.width || r.height){
+        if (r.top < minT) minT = r.top;
+        if (r.bottom > maxB) maxB = r.bottom;
+        if (r.left < minL) minL = r.left;
+        if (r.right > maxR) maxR = r.right;
+      }
+    });
+    var sr = k.getBoundingClientRect();
+    return {h:maxB-minT, w:maxR-minL,
+            ox:(minL+maxR)/2 - (sr.left+sr.width/2),
+            oy:(minT+maxB)/2 - (sr.top+sr.height/2)};
+  }
+  function fitForm(el, d, i, small){
+    var k = el.querySelector('.katex');
+    if (!k) return;
+    var baseFont = parseFloat(getComputedStyle(el).fontSize) || BASE_FONT;
+    var key = d+'_'+i+'_'+(small?1:0)+'_'+Math.round(baseFont);
+    var c = mcache[key];
+    if (!c){
+      k.style.fontSize = '';
+      var vb = visualBox(k);
+      var capH = small ? LEXPR_H : EXPR_H;
+      var s = Math.min(1, capH/vb.h);
+      if (small){
+        var avail = el.parentElement.clientWidth-24;
+        s = Math.min(s, avail/vb.w);
+      }
+      c = {s:s, w:vb.w*s};
+      mcache[key] = c;
+    }
+    k.style.fontSize = (baseFont*c.s)+'px';
+    if (!small) el.parentElement.style.width = (c.w+34)+'px';
+  }
   function setExpr(el, d, small){
     var i = (Math.random()*BAKED[d].length)|0;
     el.innerHTML = BAKED[d][i];
@@ -248,22 +286,7 @@ window.addEventListener('load', function(){
       imgs[j].src = imgs[j].getAttribute('src') === 'p24' ? TOK24 : TOK8;
     }
     el.dataset.d = d; el.dataset.f = i;
-    var k = el.querySelector('.katex');
-    if (!k) return;
-    k.style.transformOrigin = 'center center';
-    if (small){
-      k.style.transform = 'scale('+legendScale(el)+')';
-    } else {
-      var font = parseFloat(getComputedStyle(el).fontSize) || BASE_FONT;
-      var ratio = font / BASE_FONT;
-      var w = META.forms[d][i][0]*ratio, h = META.forms[d][i][1]*ratio;
-      var s = Math.min(1, EXPR_H/h);
-      k.style.transform = 'scale('+s+')';
-      el.parentElement.style.width = (w*s+34)+'px';
-    }
-  }
-  function legendScale(el){
-    return Math.min(1, (el.parentElement.clientWidth-24)/META.maxW, LEXPR_H/META.maxH);
+    fitForm(el, d, i, small);
   }
   function pulse(card){
     if (card.animate) card.animate([{transform:'scale(1)'},{transform:'scale(1.05)'},{transform:'scale(1)'}], {duration:280, easing:'ease'});
@@ -313,29 +336,16 @@ window.addEventListener('load', function(){
   }
   function fitLegend(){
     document.querySelectorAll('.lcard .expr').forEach(function(el){
-      var k = el.querySelector('.katex');
-      if (!k) return;
-      k.style.transformOrigin = 'center center';
-      k.style.transform = 'scale('+legendScale(el)+')';
+      if (el.dataset.f !== undefined) fitForm(el, +el.dataset.d, +el.dataset.f, true);
     });
   }
   function refitVisible(){
+    mcache = {};
     document.querySelectorAll('.digits-row .digit .expr').forEach(function(el){
-      if (el.dataset.f !== undefined) setExprWidth(el);
+      if (el.dataset.f !== undefined) fitForm(el, +el.dataset.d, +el.dataset.f, false);
     });
     document.querySelectorAll('.digits-row').forEach(syncRow);
     fitLegend();
-  }
-  function setExprWidth(el){
-    var d = +el.dataset.d, i = +el.dataset.f;
-    var k = el.querySelector('.katex');
-    if (!k) return;
-    var font = parseFloat(getComputedStyle(el).fontSize) || BASE_FONT;
-    var ratio = font / BASE_FONT;
-    var w = META.forms[d][i][0]*ratio, h = META.forms[d][i][1]*ratio;
-    var s = Math.min(1, EXPR_H/h);
-    k.style.transform = 'scale('+s+')';
-    el.parentElement.style.width = (w*s+34)+'px';
   }
   var grid = document.getElementById('legendGrid');
   var CN = ['零','一','二','三','四','五','六','七','八','九'];
